@@ -1,19 +1,30 @@
-CPP = c++
-CPPFLAGS = -Wall -Wextra -Werror
-NAME = irc
-SRCS = $(shell find . -name "*.cpp")
-OBJ = $(SRCS:%.cpp=%.o)
+# Makefile
 
-%.o : %.cpp
-	$(CPP) $(CPPFLAGS) -c $< -o $@
+NAME = ircserv
 
-all : $(NAME)
+CCX = g++
+CFLAGSX = -Wall -Wextra -Werror -std=c++98 -g3
 
-$(NAME) : $(OBJ)
-	$(CPP) $(CPPFLAGS) $(OBJ) -o $@
+SRCS = main.cpp server.cpp client.cpp n_parser.cpp 
 
-clean : 
-	rm -f $(OBJ)
-fclean : clean
+OBJS = $(SRCS:.cpp=.o)
+
+all: $(NAME)
+
+$(NAME): $(OBJS)
+	$(CCX) $(CFLAGSX) $(OBJS) -o $(NAME)
+
+%.o: %.cpp
+	$(CCX) $(CFLAGSX) -c $< -o $@
+
+clean:
+	rm -f $(OBJS)
+
+fclean: clean
 	rm -f $(NAME)
-re : fclean all
+
+re: fclean all
+
+.PHONY: all clean fclean re
+
+.SECONDARY:
