@@ -12,6 +12,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 #include <vector>
+#include <arpa/inet.h> // inet_ntoa()
 
 #include <sstream>
 #include <cstdlib>
@@ -57,7 +58,7 @@ class Server
 	void accept_client();
 	void receive_data(int client_fd);
 	void disconnect_client(int client_fd);
-    void sendToClient(int client_fd, const std::string& msg);
+    void sendToClient(int client_fd, const std::string &msg);
 	std::string handleCommand(Client& user, const std::string& msg);//
 };
 Command parse(std::string msg);

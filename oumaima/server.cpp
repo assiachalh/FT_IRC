@@ -46,7 +46,7 @@ void Server::create_socket()
 	if (serverSocket == -1)
 		throw std::runtime_error("Failed to create socket");
 	server_fd = serverSocket;
-	serverAddress = sockaddr_in();
+	memset(&serverAddress, 0, sizeof(serverAddress));
 	serverAddress.sin_family = AF_INET;
 	serverAddress.sin_port = htons(port);
 	serverAddress.sin_addr.s_addr = INADDR_ANY;
@@ -82,37 +82,60 @@ void Server::listen_socket()
 
 void Server::accept_client()
 {
-	int	clientSocket;
+    sockaddr_in clientAddr;
+    socklen_t clientLen = sizeof(clientAddr);
+    int clientSocket = accept(server_fd, (sockaddr *)&clientAddr,
+        &clientLen);
 
-	clientSocket = accept(server_fd, 0, 0);
-	if (clientSocket == -1)
-		throw std::runtime_error("Failed to accept client");
+    if (clientSocket == -1)
+        throw std::runtime_error("Failed to accept client");
+
+    std::string ip = inet_ntoa(clientAddr.sin_addr);
+    Client *client = new Client(clientSocket, ip);
+    clients[clientSocket] = client;
+    std::cout << "New client connected: " << ip << " (fd = " 
+	<< clientSocket << ")" << std::endl;
 }
 
 void Server::receive_data(int client_fd)
 {
-	char	buffer[1024];
-	ssize_t	bytesRead;
+    char buffer[1024];
+    ssize_t bytesRead = recv(client_fd, buffer, sizeof(buffer) - 1, 0);
 
-	bytesRead = recv(client_fd, buffer, sizeof(buffer) - 1, 0);
-	if (bytesRead == -1)
-		throw std::runtime_error("Failed to receive data from client");
-	buffer[bytesRead] = '\0';
-	std::cout << "Received data from client: " << buffer << std::endl;
+    if (bytesRead == -1)
+        throw std::runtime_error("Failed to receive data from client");
+    if (bytesRead == 0)
+    {
+        std::cout << "Client disconnected." << std::endl;
+        disconnect_client(client_fd);
+        return;
+    }
+    buffer[bytesRead] = '\0';
+    std::map<int, Client*>::iterator it = clients.find(client_fd);
+
+    if (it != clients.end())
+    {
+        it->second->append_to_buffer(buffer);
+        std::cout << "Received from client " << client_fd << ": " 
+		<< buffer << std::endl;
+    }
 }
 
-void Server::sendToClient(int client_fd,const std::string& msg)
+void Server::sendToClient(int client_fd, const std::string &msg)
 {
-    send(client_fd,msg.c_str(),msg.size(),0);
+    if (send(client_fd, msg.c_str(), msg.size(), 0) == -1)
+        throw std::runtime_error("Failed to send data to client");
 }
 
 void Server::disconnect_client(int client_fd)
 {
 	std::map<int, Client*>::iterator it = clients.find(client_fd);
+
 	if (it != clients.end())
 	{
 		delete it->second;
     	clients.erase(it);
 	}
 	close(client_fd);
+	 std::cout << "Client " << client_fd << " disconnected." << std::endl;
 }

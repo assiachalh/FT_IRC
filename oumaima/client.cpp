@@ -1,7 +1,7 @@
 #include "client.hpp"
 #include <unistd.h> // for close()
 
-Client::Client() : socket_fd(-1), is_connected(false), is_authenticated(false)
+Client::Client() : socket_fd(-1), is_connected(false), is_authenticated(false), is_registered(false)
 {
 }
 

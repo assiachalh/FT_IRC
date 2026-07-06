@@ -17,6 +17,9 @@ class Client
 	bool is_authenticated;//
 	bool is_registered;
 
+	Client(const Client &other);
+	Client &operator=(const Client &other);
+
   public:
 	Client();
 	Client(int fd, const std::string &ip);

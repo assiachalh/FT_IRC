@@ -5,7 +5,7 @@ NAME = ircserv
 CCX = g++
 CFLAGSX = -Wall -Wextra -Werror -std=c++98 -g3
 
-SRCS = main.cpp server.cpp client.cpp n_parser.cpp 
+SRCS = main.cpp server.cpp client.cpp A_Channel.cpp parser.cpp
 
 OBJS = $(SRCS:.cpp=.o)
 
