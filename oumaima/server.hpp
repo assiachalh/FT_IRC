@@ -45,6 +45,7 @@ class Server
     std::string cmd_MODE(Client& user, const std::vector<std::string>& args);//
 	Channel* findChannel(const std::string& name);//
     Client* findUser(const std::string& name);//
+	void removeClientFromChannels(int client_fd);
 	
   public:
 	Server();

@@ -35,7 +35,43 @@ void Server::run()
 {
 	std::cout << "Server is running on port " << port << std::endl;
 	while (true)
-		accept_client();
+	{
+		fd_set readfds;
+		FD_ZERO(&readfds);
+		FD_SET(server_fd, &readfds);
+		int max_fd = server_fd;
+
+		for (std::map<int, Client*>::iterator it = clients.begin();
+				it != clients.end(); ++it)
+		{
+			int client_fd = it->first;
+			FD_SET(client_fd, &readfds);
+			if (client_fd > max_fd)
+				max_fd = client_fd;
+		}
+
+		int activity = select(max_fd + 1, &readfds, NULL, NULL, NULL);
+		if (activity < 0)
+			throw std::runtime_error("Select error");
+
+		if (FD_ISSET(server_fd, &readfds))
+			accept_client();
+
+		std::vector<int> ready_clients;
+		for (std::map<int, Client*>::iterator it = clients.begin();
+				it != clients.end(); ++it)
+		{
+			int client_fd = it->first;
+			if (FD_ISSET(client_fd, &readfds))
+				ready_clients.push_back(client_fd);
+		}
+
+		for (std::vector<int>::iterator it = ready_clients.begin();
+				it != ready_clients.end(); ++it)
+		{
+			receive_data(*it);
+		}
+	}
 }
 
 void Server::create_socket()
@@ -103,7 +139,10 @@ void Server::receive_data(int client_fd)
     ssize_t bytesRead = recv(client_fd, buffer, sizeof(buffer) - 1, 0);
 
     if (bytesRead == -1)
-        throw std::runtime_error("Failed to receive data from client");
+	{
+		disconnect_client(client_fd);
+		return;
+	}
     if (bytesRead == 0)
     {
         std::cout << "Client disconnected." << std::endl;
@@ -133,9 +172,26 @@ void Server::disconnect_client(int client_fd)
 
 	if (it != clients.end())
 	{
+		removeClientFromChannels(client_fd);
 		delete it->second;
     	clients.erase(it);
 	}
 	close(client_fd);
 	 std::cout << "Client " << client_fd << " disconnected." << std::endl;
+}
+
+void Server::removeClientFromChannels(int client_fd)
+{
+	for (std::vector<Channel *>::iterator channelIt = channels.begin();
+		 channelIt != channels.end(); ++channelIt)
+	{
+		Channel *channel = *channelIt;
+		int userIndex = channel->plase_user_in_channel(client_fd);
+		if (userIndex != -1)
+			channel->removeUser(userIndex);
+		if (channel->is_operator(client_fd))
+			channel->remove_operator(client_fd);
+		if (channel->is_invitedUser(client_fd))
+			channel->remove_invitedUser(client_fd);
+	}
 }

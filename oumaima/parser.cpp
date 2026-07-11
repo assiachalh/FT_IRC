@@ -51,7 +51,7 @@ std::string Server::cmd_NICK(Client& user, const std::vector<std::string>& args)
     if (args.size() < 1)
         return "ERROR: need nick\n";
 
-    user.get_nickname() = args[0];
+    user.set_nickname(args[0]);
     return "OK NICK set\n";
 }
 
