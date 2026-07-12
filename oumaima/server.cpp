@@ -1,34 +1,41 @@
 #include "server.hpp"
+#include <cerrno>
 
 Server::Server()
 {
 	server_fd = -1;
 	port = 0;
 	password = "";
-	listen_fd = -1;
 }
 
 Server::Server(int port, const std::string &password) : server_fd(-1),
-	serverAddress(), port(port), password(password), listen_fd(-1)
+	serverAddress(), port(port), password(password)
 {
 	create_socket();
 	setsockpt();
 	bind_socket();
 	listen_socket();
+	pollfd server_poll;
+	server_poll.fd = server_fd;
+	server_poll.events = POLLIN;
+	server_poll.revents = 0;
+	poll_fds.push_back(server_poll);
 }
 
 Server::~Server()
 {
-    if (server_fd != -1)
-        close(server_fd);
-
-    for (std::map<int, Client*>::iterator it = clients.begin();
-         it != clients.end(); ++it)
-    {
-        delete it->second;
-    }
-
-    clients.clear();
+	if (server_fd != -1)
+		close(server_fd);
+	for (std::map<int, Client*>::iterator it = clients.begin();
+		 it != clients.end(); ++it)
+	{
+		close(it->first);
+		delete it->second;
+	}
+	for (size_t i = 0; i < channels.size(); i++)
+		delete channels[i];
+	clients.clear();
+	channels.clear();
 }
 
 void Server::run()
@@ -36,52 +43,72 @@ void Server::run()
 	std::cout << "Server is running on port " << port << std::endl;
 	while (true)
 	{
-		fd_set readfds;
-		FD_ZERO(&readfds);
-		FD_SET(server_fd, &readfds);
-		int max_fd = server_fd;
-
-		for (std::map<int, Client*>::iterator it = clients.begin();
-				it != clients.end(); ++it)
-		{
-			int client_fd = it->first;
-			FD_SET(client_fd, &readfds);
-			if (client_fd > max_fd)
-				max_fd = client_fd;
-		}
-
-		int activity = select(max_fd + 1, &readfds, NULL, NULL, NULL);
+		int activity = poll(&poll_fds[0], poll_fds.size(), -1);
 		if (activity < 0)
-			throw std::runtime_error("Select error");
-
-		if (FD_ISSET(server_fd, &readfds))
-			accept_client();
-
-		std::vector<int> ready_clients;
-		for (std::map<int, Client*>::iterator it = clients.begin();
-				it != clients.end(); ++it)
 		{
-			int client_fd = it->first;
-			if (FD_ISSET(client_fd, &readfds))
-				ready_clients.push_back(client_fd);
+			if (errno == EINTR)
+				continue;
+			throw std::runtime_error("Poll error");
 		}
 
-		for (std::vector<int>::iterator it = ready_clients.begin();
-				it != ready_clients.end(); ++it)
+		for (size_t i = 0; i < poll_fds.size(); )
 		{
-			receive_data(*it);
+			short revents = poll_fds[i].revents;
+			poll_fds[i].revents = 0;
+			int fd = poll_fds[i].fd;
+
+			if (revents == 0)
+			{
+				i++;
+				continue;
+			}
+			if (fd == server_fd)
+			{
+				if (revents & POLLIN)
+					accept_client();
+				if (revents & (POLLERR | POLLHUP | POLLNVAL))
+					std::cerr << "poll() error on listening socket" << std::endl;
+				i++;
+				continue;
+			}
+			bool disconnected = false;
+
+			if (revents & POLLIN)
+			{
+				receive_data(fd);
+				if (i >= poll_fds.size() || poll_fds[i].fd != fd)
+					disconnected = true;
+			}
+			if (!disconnected && !(revents & POLLIN) &&
+				(revents & (POLLHUP | POLLERR | POLLNVAL)))
+			{
+				disconnect_client(fd);
+				disconnected = true;
+			}
+			if (!disconnected)
+				i++;
 		}
 	}
 }
 
+void Server::setNonBlocking(int fd)
+{
+	int flags = fcntl(fd, F_GETFL, 0);
+
+	if (flags == -1)
+    	throw std::runtime_error("fcntl F_GETFL failed");
+	if (fcntl(fd, F_SETFL, flags | O_NONBLOCK) == -1)
+    	throw std::runtime_error("fcntl F_SETFL failed");
+}
+
 void Server::create_socket()
 {
-	int	serverSocket;
+	int serverSocket = socket(AF_INET, SOCK_STREAM, 0);
 
-	serverSocket = socket(AF_INET, SOCK_STREAM, 0);
 	if (serverSocket == -1)
 		throw std::runtime_error("Failed to create socket");
 	server_fd = serverSocket;
+	setNonBlocking(server_fd);
 	memset(&serverAddress, 0, sizeof(serverAddress));
 	serverAddress.sin_family = AF_INET;
 	serverAddress.sin_port = htons(port);
@@ -96,10 +123,9 @@ void Server::setsockpt()
 		throw std::runtime_error("Failed to set socket options");
 }
 
-
 void Server::bind_socket()
 {
-	int	socketBind;
+	int socketBind;
 
 	socketBind = bind(server_fd, (struct sockaddr *)&serverAddress,
 			sizeof(serverAddress));
@@ -109,7 +135,7 @@ void Server::bind_socket()
 
 void Server::listen_socket()
 {
-	int	socketListen;
+	int socketListen;
 
 	socketListen = listen(server_fd, 10);
 	if (socketListen == -1)
@@ -118,66 +144,104 @@ void Server::listen_socket()
 
 void Server::accept_client()
 {
-    sockaddr_in clientAddr;
-    socklen_t clientLen = sizeof(clientAddr);
-    int clientSocket = accept(server_fd, (sockaddr *)&clientAddr,
-        &clientLen);
+	sockaddr_in clientAddr;
+	socklen_t clientLen = sizeof(clientAddr);
+	int clientSocket = accept(server_fd, (sockaddr *)&clientAddr, &clientLen);
 
-    if (clientSocket == -1)
-        throw std::runtime_error("Failed to accept client");
-
-    std::string ip = inet_ntoa(clientAddr.sin_addr);
-    Client *client = new Client(clientSocket, ip);
-    clients[clientSocket] = client;
-    std::cout << "New client connected: " << ip << " (fd = " 
-	<< clientSocket << ")" << std::endl;
+	if (clientSocket == -1)
+	{
+		if (errno != EAGAIN && errno != EWOULDBLOCK)
+			perror("accept");
+		return;
+	}
+	setNonBlocking(clientSocket);
+	std::string ip = inet_ntoa(clientAddr.sin_addr);
+	Client *client = new Client(clientSocket, ip);
+	clients[clientSocket] = client;
+	pollfd client_poll;
+	client_poll.fd = clientSocket;
+	client_poll.events = POLLIN;
+	client_poll.revents = 0;
+	poll_fds.push_back(client_poll);
+	std::cout << "New client connected: "
+		<< ip << " (fd = " << clientSocket << ")" << std::endl;
 }
 
 void Server::receive_data(int client_fd)
 {
-    char buffer[1024];
-    ssize_t bytesRead = recv(client_fd, buffer, sizeof(buffer) - 1, 0);
+	char buffer[1024];
+	ssize_t bytesRead = recv(client_fd, buffer, sizeof(buffer) - 1, 0);
 
-    if (bytesRead == -1)
+	if (bytesRead < 0)
+	{
+		if (errno == EAGAIN || errno == EWOULDBLOCK)
+			return;
+		disconnect_client(client_fd);
+		return;
+	}
+	if (bytesRead == 0)
 	{
 		disconnect_client(client_fd);
 		return;
 	}
-    if (bytesRead == 0)
-    {
-        std::cout << "Client disconnected." << std::endl;
-        disconnect_client(client_fd);
-        return;
-    }
-    buffer[bytesRead] = '\0';
-    std::map<int, Client*>::iterator it = clients.find(client_fd);
+	buffer[bytesRead] = '\0';
+	std::map<int, Client*>::iterator it = clients.find(client_fd);
+	if (it == clients.end())
+		return;
+	Client *client = it->second;
+	client->append_to_buffer(buffer);
 
-    if (it != clients.end())
-    {
-        it->second->append_to_buffer(buffer);
-        std::cout << "Received from client " << client_fd << ": " 
-		<< buffer << std::endl;
-    }
+	std::string data = client->getBuffer();
+	size_t pos;
+
+	while ((pos = data.find("\n")) != std::string::npos)
+	{
+		std::string line = data.substr(0, pos);
+		if (!line.empty() && line[line.size() - 1] == '\r')
+        	line.erase(line.size() - 1);
+		std::cout << "Received from client "
+			<< client_fd << ": " << line << std::endl;
+		std::string response = handleCommand(*client, line);
+		if (!response.empty())
+			sendToClient(client_fd, response);
+		data.erase(0, pos + 2);
+	}
+	client->clear_buffer();
+	client->append_to_buffer(data);
 }
 
 void Server::sendToClient(int client_fd, const std::string &msg)
 {
-    if (send(client_fd, msg.c_str(), msg.size(), 0) == -1)
-        throw std::runtime_error("Failed to send data to client");
+	ssize_t sent = send(client_fd, msg.c_str(), msg.size(), 0);
+
+	if (sent < 0)
+	{
+		if (errno == EAGAIN || errno == EWOULDBLOCK)
+        return;
+		disconnect_client(client_fd);
+		return;
+	}
 }
 
 void Server::disconnect_client(int client_fd)
 {
 	std::map<int, Client*>::iterator it = clients.find(client_fd);
+	if (it == clients.end())
+		return;
 
-	if (it != clients.end())
-	{
-		removeClientFromChannels(client_fd);
-		delete it->second;
-    	clients.erase(it);
-	}
+	removeClientFromChannels(client_fd);
 	close(client_fd);
-	 std::cout << "Client " << client_fd << " disconnected." << std::endl;
+	delete it->second;
+	for (std::vector<pollfd>::iterator pollIt = poll_fds.begin();
+		 pollIt != poll_fds.end(); ++pollIt)
+	{
+		if (pollIt->fd == client_fd)
+		{
+			poll_fds.erase(pollIt);
+			break;
+		}
+	}
+	clients.erase(it);
 }
 
 void Server::removeClientFromChannels(int client_fd)

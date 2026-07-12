@@ -27,7 +27,7 @@ private:
 public:
     Channel();
     Channel(const std::string& channelName, Client* creator);
-    std::string setName() const;
+    std::string getName() const;
     void addUser(Client* target);
     void removeUser(int pos);
     void addInvitedUsers(Client* target);

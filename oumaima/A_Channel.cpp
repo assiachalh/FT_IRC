@@ -19,7 +19,7 @@ Channel::Channel(const std::string& channelName, Client* creator)
     users.push_back(creator);
     operators.push_back(creator);
 }
-std::string Channel::setName() const
+std::string Channel::getName() const
 {
     return name;
 }

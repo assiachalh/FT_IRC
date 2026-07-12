@@ -1,36 +1,19 @@
 #include "client.hpp"
 #include <unistd.h> // for close()
 
-Client::Client() : socket_fd(-1), is_connected(false), is_authenticated(false), is_registered(false)
-{
-}
+Client::Client() : socket_fd(-1), is_connected(false), 
+is_authenticated(false), is_registered(false) {}
 
-Client::Client(int fd, const std::string &ip) : socket_fd(fd), ip_address(ip),
-	is_connected(true), is_authenticated(false), is_registered(false)
-{
-}
+Client::Client(int fd, const std::string &ip) : socket_fd(fd), 
+	ip_address(ip), is_connected(true), 
+	is_authenticated(false), is_registered(false) {}
 
 Client::Client(const std::string &ip, const std::string &nick,
 	const std::string &user, const std::string &real) : socket_fd(-1),
 	ip_address(ip), nickname(nick), username(user), realname(real),
-	is_connected(false), is_authenticated(false), is_registered(false)
-{
-}
+	is_connected(false), is_authenticated(false), is_registered(false) {}
 
-Client::~Client()
-{
-	if (socket_fd != -1)
-	{
-		// Close the socket connection
-		// close(socket_fd);
-		close(socket_fd);
-        socket_fd = -1;
-
-		is_connected = false;
-		is_authenticated = false;
-		is_registered = false;
-	}
-}
+Client::~Client() {}
 // getters
 int Client::get_socket_fd() const
 {

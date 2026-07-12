@@ -16,6 +16,10 @@
 
 #include <sstream>
 #include <cstdlib>
+#include <poll.h>
+#include <fcntl.h>
+#include <cstdio>
+
 
 struct Command {
     std::string name;
@@ -30,9 +34,10 @@ class Server
 	sockaddr_in serverAddress;
 	int port;
 	std::string password;//
-	int listen_fd;
 	std::map<int, Client *> clients;//
+	std::vector<pollfd> poll_fds;
 	std::vector<Channel*> channels;//
+
 
 	std::string cmd_PASS(Client& user, const std::vector<std::string>& args);//
     std::string cmd_NICK(Client& user, const std::vector<std::string>& args);//
@@ -60,6 +65,7 @@ class Server
 	void receive_data(int client_fd);
 	void disconnect_client(int client_fd);
     void sendToClient(int client_fd, const std::string &msg);
+	void setNonBlocking(int fd);
 	std::string handleCommand(Client& user, const std::string& msg);//
 };
 Command parse(std::string msg);

@@ -3,21 +3,21 @@
 std::string Server::cmd_TOPIC(Client& user, const std::vector<std::string>& args)
 {
     if (!user.getAuthenticated())
-        return "ERROR: not authenticated\n";
+        return "ERROR: not authenticated\r\n";
     if (args.size() < 1)
-        return "ERROR: need channel\n";
+        return "ERROR: need channel\r\n";
     if (args[0][0] != '#')
-        return "ERROR: invalid channel\n";
+        return "ERROR: invalid channel\r\n";
     Channel *channel = findChannel(args[0]);
     if (!channel)
-        return "ERROR: channel not found\n";
+        return "ERROR: channel not found\r\n";
     if (channel->isTopicRestricted() && !channel->is_operator(user.get_socket_fd()) && args.size() > 1)
-        return "Error: topic restricted\n";
+        return "Error: topic restricted\r\n";
     if (args.size() == 1)
     {
         if (channel->getTopic().empty())
-            return "No topic is set\n";
-        std::string msg = "topic: " + channel->getTopic() + "\n";
+            return "No topic is set\r\n";
+        std::string msg = "topic: " + channel->getTopic() + "\r\n";
         return msg;
     }
     
@@ -29,127 +29,127 @@ std::string Server::cmd_TOPIC(Client& user, const std::vector<std::string>& args
 std::string Server::cmd_USER(Client& user, const std::vector<std::string>& args)
 {
     if (args.size() < 4)
-        return "ERROR: need more params\n";
+        return "ERROR: need more params\r\n";
     user.set_username(args[0]);
     user.set_realname(args[3]);
-    return "OK USER set\n";
+    return "OK USER set\r\n";
 }
 std::string Server::cmd_PASS(Client& user, const std::vector<std::string>& args)
 {
     if (args.size() < 1)
-        return "ERROR: need password\n";
+        return "ERROR: need password\r\n";
     if (args[0] == password)
     {
         user.setAuthenticated(true);
-        return "Password accepted\n";
+        return "Password accepted\r\n";
     }
-    return "ERROR: invalid password\n";
+    return "ERROR: invalid password\r\n";
 }
 
 std::string Server::cmd_NICK(Client& user, const std::vector<std::string>& args)
 {
     if (args.size() < 1)
-        return "ERROR: need nick\n";
+        return "ERROR: need nick\r\n";
 
     user.set_nickname(args[0]);
-    return "OK NICK set\n";
+    return "OK NICK set\r\n";
 }
 
 std::string Server::cmd_JOIN(Client& user, const std::vector<std::string>& args)
 {
     if (!user.getAuthenticated())
-        return "ERROR: not authenticated\n";
+        return "ERROR: not authenticated\r\n";
 
     if (args.size() < 1)
-        return "ERROR: need channel name\n";
+        return "ERROR: need channel name\r\n";
     if (args[0][0] != '#')
-        return "ERROR: channel must start with #\n";
+        return "ERROR: channel must start with #\r\n";
 
     Channel *channel = findChannel(args[0]);
     if (!channel)
     {
         Channel *obj = new Channel(args[0], &user);
         channels.push_back(obj);
-        return "CHANNEL CREATED & USER JOINED\n";
+        return "CHANNEL CREATED & USER JOINED\r\n";
     }
     else
     {
         if (channel->is_hasKey())
         {
             if (args.size() < 2)
-                return "Error: need key\n";
+                return "Error: need key\r\n";
             if (args[1] != channel->getKey())
-                return "ERROR: bad key\n";
+                return "ERROR: bad key\r\n";
         }
         if (channel->fullLimit())
-            return "ERROR: channel is full\n";
+            return "ERROR: channel is full\r\n";
 
         if (channel->plase_user_in_channel(user.get_socket_fd()) != -1)
-            return "ERROR: already in channel\n";
+            return "ERROR: already in channel\r\n";
         if (channel->is_inviteOnly())
         {
             if (!channel->is_invitedUser(user.get_socket_fd()))//
-                return "ERROR: invite only channel\n";
+                return "ERROR: invite only channel\r\n";
             channel->remove_invitedUser(user.get_socket_fd());//
             channel->addUser(&user);
-            return "USER JOINED CHANNEL\n";
+            return "USER JOINED CHANNEL\r\n";
 
         }
         channel->addUser(&user);
-        return "USER JOINED CHANNEL\n";
+        return "USER JOINED CHANNEL\r\n";
     }
 }
 
 std::string Server::cmd_PRIVMSG(Client& user, const std::vector<std::string>& args)
 {
     if (!user.getAuthenticated())
-        return "ERROR: not authenticated\n";
+        return "ERROR: not authenticated\r\n";
     if (args.size() < 2)
-        return "ERROR: need target and message\n";
+        return "ERROR: need target and message\r\n";
 
     std::string message = ":" + user.get_nickname() + " PRIVMSG " + args[0] + " :" + args[1] + "\r\n";
     if (args[0][0] != '#')
     {
         Client *target = findUser(args[0]);
         if (!target)
-            return "ERROR: User not found\n";
+            return "ERROR: User not found\r\n";
         send(target->get_socket_fd(), message.c_str(), message.size(), 0);
         std::cout << message;
-        return "Message sent to user\n";
+        return "Message sent to user\r\n";
     }
     Channel *channel = findChannel(args[0]);
     if (!channel)
-        return "ERROR: channel not found\n";
+        return "ERROR: channel not found\r\n";
     if (channel->plase_user_in_channel(user.get_socket_fd()) == -1)
-    return "ERROR: you're not in channel\n";
+    return "ERROR: you're not in channel\r\n";
     channel->sendMsg(user, message);
-    return "Message sent to channel\n";
+    return "Message sent to channel\r\n";
 }
 
 std::string Server::cmd_INVITE(Client& user, const std::vector<std::string>& args)
 {
     if (!user.getAuthenticated())
-        return "ERROR: not authenticated\n";
+        return "ERROR: not authenticated\r\n";
     if (args.size() < 2)
-        return "ERROR: need target and message\n";
+        return "ERROR: need target and message\r\n";
     if (args[0][0] == '#')
-        return "ERROR: invalid nickname\n";
+        return "ERROR: invalid nickname\r\n";
     if (args[1][0] != '#')
-        return "ERROR: invalid channel\n";
+        return "ERROR: invalid channel\r\n";
     Channel *channel = findChannel(args[1]);
     if (!channel)
-        return "ERROR: channel not found\n";
+        return "ERROR: channel not found\r\n";
     if (channel->plase_user_in_channel(user.get_socket_fd()) == -1)
-        return "ERROR: you're not in channel\n";
+        return "ERROR: you're not in channel\r\n";
     if (!channel->is_operator(user.get_socket_fd()))
-        return "ERROR: you're not operator\n";
+        return "ERROR: you're not operator\r\n";
     Client *target = findUser(args[0]);
     if (!target)
-        return "ERROR: User not found\n";
+        return "ERROR: User not found\r\n";
     if (channel->plase_user_in_channel(target->get_socket_fd()) != -1)
-        return "ERROR: user already in channel\n";
+        return "ERROR: user already in channel\r\n";
     if (channel->is_invitedUser(target->get_socket_fd()))
-        return "ERROR: user already invited\n";
+        return "ERROR: user already invited\r\n";
     channel->addInvitedUsers(target);
     return ":" + user.get_nickname() + " INVITE " + target->get_nickname() + " " + args[1] + "\r\n";
 }
@@ -157,27 +157,27 @@ std::string Server::cmd_INVITE(Client& user, const std::vector<std::string>& arg
 std::string Server::cmd_KICK(Client& user, const std::vector<std::string>& args)
 {
     if (!user.getAuthenticated())
-        return "ERROR: not authenticated\n";
+        return "ERROR: not authenticated\r\n";
     if (args.size() < 2)
-        return "ERROR: need channel and nickname\n";
+        return "ERROR: need channel and nickname\r\n";
     if (args[0][0] != '#')
-        return "ERROR: invalid channel\n";
+        return "ERROR: invalid channel\r\n";
     if (args[1][0] == '#')
-    return "ERROR: invalid nickname\n";
+    return "ERROR: invalid nickname\r\n";
     Channel *channel = findChannel(args[0]);
     if (!channel)
-        return "ERROR: channel not found\n";
+        return "ERROR: channel not found\r\n";
     if (channel->plase_user_in_channel(user.get_socket_fd()) == -1)
-        return "ERROR: you're not in channel\n";
+        return "ERROR: you're not in channel\r\n";
     if (!channel->is_operator(user.get_socket_fd()))
-        return "ERROR: you're not operator\n";
+        return "ERROR: you're not operator\r\n";
     Client *target = findUser(args[1]);
     if (!target)
-        return "ERROR: User not found\n";
+        return "ERROR: User not found\r\n";
     if (channel->plase_user_in_channel(target->get_socket_fd()) == -1)
-        return "ERROR: user not in channel\n";
+        return "ERROR: user not in channel\r\n";
     if (user.get_socket_fd() == target->get_socket_fd())
-        return "ERROR: cannot kick yourself\n";
+        return "ERROR: cannot kick yourself\r\n";
     if (channel->is_operator(target->get_socket_fd()))
         channel->remove_operator(target->get_socket_fd());
     int pos = channel->plase_user_in_channel(target->get_socket_fd());
@@ -188,16 +188,16 @@ std::string Server::cmd_KICK(Client& user, const std::vector<std::string>& args)
 std::string Server::cmd_MODE(Client& user, const std::vector<std::string>& args)
 {
     if (!user.getAuthenticated())
-        return "ERROR: not authenticated\n";
+        return "ERROR: not authenticated\r\n";
     if (args.size() < 2)
-        return "ERROR: need channel and mode\n";
+        return "ERROR: need channel and mode\r\n";
     if (args[0][0] != '#')
-        return "ERROR: invalid channel\n";
+        return "ERROR: invalid channel\r\n";
     Channel *channel = findChannel(args[0]);
     if (!channel)
-        return "ERROR: channel not found\n";
+        return "ERROR: channel not found\r\n";
     if (!channel->is_operator(user.get_socket_fd()))
-        return "ERROR\n";
+        return "ERROR\r\n";
     if (args[1] == "+i")
     {
         channel->setInviteOnly(true);
@@ -211,16 +211,16 @@ std::string Server::cmd_MODE(Client& user, const std::vector<std::string>& args)
     else if (args[1].size() == 2 && args[1][1] == 'o')
     {
         if (args.size() < 3)
-            return "ERROR: need nickname\n";
+            return "ERROR: need nickname\r\n";
         Client *target = findUser(args[2]);
         if (!target)
-            return "ERROR: User not found\n";
+            return "ERROR: User not found\r\n";
         if (channel->plase_user_in_channel(target->get_socket_fd()) == -1)
-            return "ERROR: user not in channel\n";
+            return "ERROR: user not in channel\r\n";
         if (args[1] == "+o")
         {
             if (channel->is_operator(target->get_socket_fd()))
-                return "ERROR: already operator\n";
+                return "ERROR: already operator\r\n";
             channel->addOperators(target);
             return ":" + user.get_nickname() + " MODE "
                    + args[0] + " +o "
@@ -229,9 +229,9 @@ std::string Server::cmd_MODE(Client& user, const std::vector<std::string>& args)
         else if (args[1] == "-o")
         {
             if (channel->sizeOperators() == 1 && target->get_socket_fd() == user.get_socket_fd())
-                return "ERROR: last operator\n";
+                return "ERROR: last operator\r\n";
             if (!channel->is_operator(target->get_socket_fd()))
-                return "ERROR: user is not operator\n";
+                return "ERROR: user is not operator\r\n";
             channel->remove_operator(target->get_socket_fd());
             return ":" + user.get_nickname() + " MODE "
                + args[0] + " -o "
@@ -251,7 +251,7 @@ std::string Server::cmd_MODE(Client& user, const std::vector<std::string>& args)
     else if (args[1] == "+k")
     {
         if (args.size() < 3)
-            return "ERROR: need key\n";
+            return "ERROR: need key\r\n";
         channel->setKey(true, args[2]);
         return ":" + user.get_nickname() + " MODE " + args[0] + " +k\r\n";
     }
@@ -263,7 +263,7 @@ std::string Server::cmd_MODE(Client& user, const std::vector<std::string>& args)
     else if (args[1] == "+l")
     {
         if (args.size() < 3)
-            return "ERROR: need limit\n";
+            return "ERROR: need limit\r\n";
         channel->setLimit(atoi(args[2].c_str()));
         channel->setHasLimit(true);
         return ":" + user.get_nickname() + " MODE " + args[0] + " +l\r\n";
@@ -273,7 +273,7 @@ std::string Server::cmd_MODE(Client& user, const std::vector<std::string>& args)
         channel->setHasLimit(false);
         return ":" + user.get_nickname() + " MODE " + args[0] + " -l\r\n";
     }
-    return "ERROR: unknown mode\n";
+    return "ERROR: unknown mode\r\n";
 }
 
 std::string Server::handleCommand(Client& user, const std::string& msg)
@@ -300,14 +300,14 @@ std::string Server::handleCommand(Client& user, const std::string& msg)
         return cmd_KICK(user, cmd.args);
     if (cmd.name == "MODE")
         return cmd_MODE(user, cmd.args);
-    return "ERROR: unknown command\n";
+    return "ERROR: unknown command\r\n";
 }
 Channel* Server::findChannel(const std::string& name)
 {
     
     for (size_t i = 0; i < channels.size(); i++)
     {
-        if (channels[i]->setName() == name)
+        if (channels[i]->getName() == name)
             return channels[i];
     }
     return NULL;
@@ -328,7 +328,7 @@ Command parse(std::string msg)
 {
     while (!msg.empty() && (msg[msg.size() - 1] == '\r'
         || msg[msg.size() - 1] == '\n'))
-        msg.erase(msg.size() - 1);;
+        msg.erase(msg.size() - 1);
     
     Command cmd;
     std::istringstream ss(msg);
