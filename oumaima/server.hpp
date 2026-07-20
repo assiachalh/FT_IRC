@@ -67,5 +67,7 @@ class Server
     void sendToClient(int client_fd, const std::string &msg);
 	void setNonBlocking(int fd);
 	std::string handleCommand(Client& user, const std::string& msg);//
+	void checkRegistration(Client& user);
+	bool checkNickname(const std::string& nick);
 };
 Command parse(std::string msg);

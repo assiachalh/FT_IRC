@@ -49,4 +49,6 @@ class Client
     void setAuthenticated(bool auth);
     void setRegistered(bool regi);
     void setConnected(bool connect);
+    
+
 };

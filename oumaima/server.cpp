@@ -1,5 +1,6 @@
 #include "server.hpp"
 #include <cerrno>
+#include "signal.hpp"
 
 Server::Server()
 {
@@ -41,7 +42,7 @@ Server::~Server()
 void Server::run()
 {
 	std::cout << "Server is running on port " << port << std::endl;
-	while (true)
+	while (g_running)//true
 	{
 		int activity = poll(&poll_fds[0], poll_fds.size(), -1);
 		if (activity < 0)
@@ -89,6 +90,7 @@ void Server::run()
 				i++;
 		}
 	}
+	std::cout << "Server shutting down..." << std::endl;
 }
 
 void Server::setNonBlocking(int fd)
@@ -210,7 +212,7 @@ void Server::receive_data(int client_fd)
 	client->append_to_buffer(data);
 }
 
-void Server::sendToClient(int client_fd, const std::string &msg)
+void Server::sendToClient(int client_fd, const std::string &msg)//
 {
 	ssize_t sent = send(client_fd, msg.c_str(), msg.size(), 0);
 

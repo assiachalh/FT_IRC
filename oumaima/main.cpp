@@ -1,3 +1,4 @@
+#include "signal.hpp"
 #include "client.hpp"
 #include "server.hpp"
 #include <cstdlib>
@@ -15,6 +16,7 @@ int	main(int ac, char **av)
 		throw std::runtime_error("Password cannot be empty");
 	try
 	{
+		setupSignals();
 		Server server(port, password);
 		server.run();
 	}
