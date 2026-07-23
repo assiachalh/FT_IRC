@@ -19,14 +19,23 @@ Channel::Channel(const std::string& channelName, Client* creator)
     users.push_back(creator);
     operators.push_back(creator);
 }
+void Channel::addUser(Client* target)
+{
+    if (plase_user_in_channel(target->get_socket_fd()) == -1)
+        users.push_back(target);
+}
+Client *Channel::getFirstUser()
+{
+    if (users.empty())
+        return NULL;
+    return users[0];
+}
+
 std::string Channel::getName() const
 {
     return name;
 }
-void Channel::addUser(Client* target)
-{
-    users.push_back(target);
-}
+
 void Channel::removeUser(int pos)
 {
     users.erase(users.begin() + pos);
@@ -47,7 +56,7 @@ void Channel::sendMsg(Client& user, std::string &message)
 {
     for (size_t i = 0; i < users.size(); i++)
     {
-        if (users[i]->get_nickname() != user.get_nickname())
+        if (users[i]->get_socket_fd() != user.get_socket_fd())
             send(users[i]->get_socket_fd(), message.c_str(), message.size(), 0);
     }
 }
@@ -61,7 +70,7 @@ bool Channel::is_operator(int fd) const
     return false;
 }
 
-void Channel::remove_invitedUser(int fd)//
+void Channel::remove_invitedUser(int fd)
 {
     for (size_t i = 0; i < invitedUsers.size(); i++)
     {
@@ -73,7 +82,7 @@ void Channel::remove_invitedUser(int fd)//
     }
     
 }
-void Channel::remove_operator(int fd)//
+void Channel::remove_operator(int fd)
 {
     for (size_t i = 0; i < operators.size(); i++)
     {
@@ -116,6 +125,10 @@ void Channel::setHasLimit(bool h)
 {
     hasLimit = h;
 }
+bool Channel::getHasLimit()
+{
+    return hasLimit;
+}
 bool Channel::fullLimit() const
 {
     if (hasLimit && users.size() >= limit)
@@ -130,10 +143,10 @@ bool Channel::is_hasKey() const
 {
     return hasKey;
 }
-void Channel::setKey(bool hk, const std::string &k)
+void Channel::setKey(bool keyEnabled, const std::string &newkey)
 {
-    hasKey = hk;
-    key = k;
+    hasKey = keyEnabled;
+    key = newkey;
 }
 std::string Channel::getKey()
 {
@@ -159,4 +172,9 @@ void Channel::setTopic(const std::string &top)
 const std::string &Channel::getTopic() const
 {
     return topic;
+}
+void Channel::broadcast(const std::string& msg)
+{
+    for (size_t i = 0; i < users.size(); i++)
+        send(users[i]->get_socket_fd(), msg.c_str(), msg.size(), 0);
 }

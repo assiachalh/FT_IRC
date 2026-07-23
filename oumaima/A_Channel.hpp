@@ -57,4 +57,8 @@ public:
     void setTopicRestricted(bool t);
     void setTopic(const std::string &top);
     const std::string &getTopic() const;
+
+    void broadcast(const std::string& msg);
+    Client *getFirstUser();
+    bool getHasLimit();
 };

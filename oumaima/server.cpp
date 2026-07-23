@@ -90,7 +90,7 @@ void Server::run()
 				i++;
 		}
 	}
-	std::cout << "Server shutting down..." << std::endl;
+	std::cout << "\nServer shutting down..." << std::endl;
 }
 
 void Server::setNonBlocking(int fd)

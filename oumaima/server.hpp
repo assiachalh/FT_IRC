@@ -38,6 +38,13 @@ class Server
 	std::vector<pollfd> poll_fds;
 	std::vector<Channel*> channels;//
 
+ ///////////////////////////////////////////////////////
+
+	std::string modeInvite(Client& user, Channel* channel, const std::vector<std::string>& args);
+	std::string modeTopic(Client& user, Channel* channel, const std::vector<std::string>& args);
+	std::string modeKey(Client& user, Channel* channel, const std::vector<std::string>& args);
+	std::string modeLimit(Client& user, Channel* channel, const std::vector<std::string>& args);
+	std::string modeOperator(Client& user, Channel* channel, const std::vector<std::string>& args);
 
 	std::string cmd_PASS(Client& user, const std::vector<std::string>& args);//
     std::string cmd_NICK(Client& user, const std::vector<std::string>& args);//
@@ -69,5 +76,8 @@ class Server
 	std::string handleCommand(Client& user, const std::string& msg);//
 	void checkRegistration(Client& user);
 	bool checkNickname(const std::string& nick);
+	bool isValidNickname(const std::string& nick);
 };
+bool checkWatespaces(const std::string& str);
+bool isNumber(const std::string& num);
 Command parse(std::string msg);
