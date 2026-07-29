@@ -48,15 +48,11 @@ class Bot
         void handleMessage(const std::string& line);
         void parseAndRespond(const std::string& sender, const std::string& message);
         void sendMessage(const std::string& target, const std::string& text);
-        void sendNotice(const std::string& target, const std::string& text);
         // Bot commands
         void cmdHelp(const std::string& sender);
         void cmdPing(const std::string& sender);
         void cmdTime(const std::string& sender);
         void cmdEcho(const std::string& sender, const std::string& args);
-        void cmdSay(const std::string& sender, const std::string& args);
-        void cmdVersion(const std::string& sender);
-        void cmdRoll(const std::string& sender);
     public:
         Bot();
         Bot(const std::string& host, int port, const std::string& password,

@@ -26,10 +26,10 @@ int main(int ac, char **av)
         std::string nickname = "BotBot";
         if (ac == 6)
             nickname = av[5];
-            std::srand(std::time(NULL));
-            Bot bot(host, port, password, channel, nickname);
-            bot.run();
-        }
+        std::srand(std::time(NULL));
+        Bot bot(host, port, password, channel, nickname);
+        bot.run();
+    }
     catch (const std::exception& e)
     {
         std::cerr << "Bot error: " << e.what() << std::endl;

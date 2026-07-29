@@ -18,8 +18,7 @@ static void setupBotSignals()
     sigaction(SIGTERM, &sa, NULL);
 }
 
-Bot::Bot() : sock_fd(-1), port(0), authenticated(false),
-      registered(false), in_channel(false)
+Bot::Bot() : sock_fd(-1), port(0)
 {
     std::memset(&server_addr, 0, sizeof(server_addr));
 }
@@ -28,8 +27,7 @@ Bot::Bot(const std::string& host, int port, const std::string& password,
            const std::string& channel, const std::string& nickname)
     : sock_fd(-1), host(host), port(port), password(password),
       channel(channel), nickname(nickname),
-      username("bot"), realname("IRC Bot Bot"),
-      authenticated(false), registered(false), in_channel(false)
+      username("bot"), realname("IRC Bot Bot")
 {
     std::memset(&server_addr, 0, sizeof(server_addr));
 }
@@ -45,11 +43,12 @@ Bot::~Bot()
 
 void Bot::setNonBlocking(int fd)
 {
-    int flags = fcntl(fd, F_GETFL, 0);
-    if (flags == -1)
-        throw std::runtime_error("fcntl F_GETFL failed");
-    if (fcntl(fd, F_SETFL, flags | O_NONBLOCK) == -1)
-        throw std::runtime_error("fcntl F_SETFL failed");
+	int flags = fcntl(fd, F_GETFL, 0);
+
+	if (flags == -1)
+    	throw std::runtime_error("fcntl F_GETFL failed");
+	if (fcntl(fd, F_SETFL, flags | O_NONBLOCK) == -1)
+    	throw std::runtime_error("fcntl F_SETFL failed");
 }
 
 void Bot::createSocket()
@@ -58,17 +57,10 @@ void Bot::createSocket()
     if (sock_fd == -1)
         throw std::runtime_error("Failed to create socket");
     setNonBlocking(sock_fd);
-    struct hostent* he = gethostbyname(host.c_str());
-    if (he == NULL)
-    {
-        close(sock_fd);
-        sock_fd = -1;
-        throw std::runtime_error("Failed to resolve hostname: " + host);
-    }
     std::memset(&server_addr, 0, sizeof(server_addr));
     server_addr.sin_family = AF_INET;
     server_addr.sin_port = htons(port);
-    std::memcpy(&server_addr.sin_addr, he->h_addr_list[0], he->h_length);
+    server_addr.sin_addr.s_addr = inet_addr(host.c_str());
 }
 
 void Bot::connectToServer()
@@ -107,10 +99,7 @@ void Bot::sendRaw(const std::string& msg)
 {
     ssize_t sent = send(sock_fd, msg.c_str(), msg.size(), 0);
     if (sent < 0)
-    {
-        if (errno != EAGAIN && errno != EWOULDBLOCK)
             throw std::runtime_error("Send failed");
-    }
     std::cout << "Bot >> " << msg;
 }
 
@@ -158,7 +147,6 @@ void Bot::authenticate()
 void Bot::joinChannel()
 {
     sendRaw("JOIN " + channel + "\r\n");
-    in_channel = true;
     std::cout << "Bot: Joining channel " << channel << std::endl;
 }
 
@@ -175,7 +163,6 @@ void Bot::handleMessage(const std::string& line)
     }
     if (line.find(" 001 ") != std::string::npos)
     {
-        registered = true;
         std::cout << "Bot: Successfully registered" << std::endl;
         joinChannel();
         return;
@@ -214,7 +201,8 @@ void Bot::handleMessage(const std::string& line)
             parseAndRespond(sender, msg);
         return;
     }
-    if (line.find("433") != std::string::npos || line.find("ERR_NICKNAMEINUSE") != std::string::npos)
+    if (line.find("433") != std::string::npos 
+        || line.find("ERR_NICKNAMEINUSE") != std::string::npos)
     {
         nickname += "_";
         sendRaw("NICK " + nickname + "\r\n");
@@ -233,7 +221,6 @@ void Bot::parseAndRespond(const std::string& sender, const std::string& message)
 
     if (spacePos != std::string::npos && spacePos + 1 < message.size())
         args = message.substr(spacePos + 1);
-    std::string target = channel;
 
     if (cmd == "!help")
         cmdHelp(sender);
@@ -243,14 +230,6 @@ void Bot::parseAndRespond(const std::string& sender, const std::string& message)
         cmdTime(sender);
     else if (cmd == "!echo")
         cmdEcho(sender, args);
-    else if (cmd == "!say")
-        cmdSay(sender, args);
-    else if (cmd == "!version")
-        cmdVersion(sender);
-    else if (cmd == "!roll")
-        cmdRoll(sender);
-    else if (cmd == "!privmsg")
-        sendMessage(sender, "Usage: !privmsg <nick> <message> - but this is just me, I don't relay DMs.");
     else
         sendMessage(sender, "Unknown command. Type !help to see available commands.");
 }
@@ -260,11 +239,6 @@ void Bot::sendMessage(const std::string& target, const std::string& text)
     sendRaw("PRIVMSG " + target + " :" + text + "\r\n");
 }
 
-void Bot::sendNotice(const std::string& target, const std::string& text)
-{
-    sendRaw("NOTICE " + target + " :" + text + "\r\n");
-}
-
 void Bot::cmdHelp(const std::string& sender)
 {
     sendMessage(sender, "Available commands:");
@@ -272,9 +246,6 @@ void Bot::cmdHelp(const std::string& sender)
     sendMessage(sender, "  !ping     - Check if bot is alive");
     sendMessage(sender, "  !time     - Get current server time");
     sendMessage(sender, "  !echo <text>  - Echo back your text");
-    sendMessage(sender, "  !say <text>   - Make the bot say something");
-    sendMessage(sender, "  !version  - Show bot version");
-    sendMessage(sender, "  !roll     - Roll a random number (1-100)");
 }
 
 void Bot::cmdPing(const std::string& sender)
@@ -299,30 +270,6 @@ void Bot::cmdEcho(const std::string& sender, const std::string& args)
         return;
     }
     sendMessage(sender, args);
-}
-
-void Bot::cmdSay(const std::string& sender, const std::string& args)
-{
-    if (args.empty())
-    {
-        sendMessage(sender, "Usage: !say <text>");
-        return;
-    }
-    sendMessage(channel, args);
-}
-
-void Bot::cmdVersion(const std::string& sender)
-{
-    sendMessage(sender, "IRC Bot Bot v1.0 - Built with C++98");
-    sendMessage(sender, "Author: FT_IRC Team");
-}
-
-void Bot::cmdRoll(const std::string& sender)
-{
-    int result = (std::rand() % 100) + 1;
-    std::ostringstream oss;
-    oss << result;
-    sendMessage(sender, sender + " rolled: " + oss.str() + " (1-100)");
 }
 
 void Bot::run()
