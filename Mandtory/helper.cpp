@@ -32,21 +32,15 @@ bool Server::isValidNickname(const std::string& nick)
     if (nick.empty())
         return false;
     if (!std::isalpha((unsigned char)nick[0]) &&
-        nick[0] != '_' &&
-        nick[0] != '[' &&
-        nick[0] != '{')
+        nick[0] != '_' && nick[0] != '[' && nick[0] != '{')
         return false;
-
     for (size_t i = 0; i < nick.size(); i++)
     {
         char c = nick[i];
 
-        if (std::isalnum((unsigned char)c) ||
-            c == '_' || c == '-' ||
-            c == '[' || c == ']' ||
-            c == '{' || c == '}' ||
-            c == '\\' || c == '`' ||
-            c == '^')
+        if (std::isalnum((unsigned char)c) || c == '_' || c == '-' ||
+            c == '[' || c == ']' || c == '{' || c == '}' ||
+            c == '\\' || c == '`' || c == '^')
             continue;
         return false;
     }
@@ -56,7 +50,6 @@ bool Server::isNumber(const std::string& num)
 {
     if (num.empty())
         return false;
-
     for (size_t i = 0; i < num.size(); i++)
     {
         if (!std::isdigit(static_cast<unsigned char>(num[i])))
@@ -95,7 +88,6 @@ Client *Server::findUser(const std::string& name)
     }
     return NULL;
 }
-// #include <cctype>
 bool checkWatespaces(const std::string& str)
 {
     for (size_t i = 0; i < str.size(); i++)
@@ -104,29 +96,4 @@ bool checkWatespaces(const std::string& str)
             return false;
     }
     return true;
-}
-Command parse(std::string msg)
-{
-    while (!msg.empty() && (msg[msg.size() - 1] == '\r'
-        || msg[msg.size() - 1] == '\n'))
-        msg.erase(msg.size() - 1);
-    
-    Command cmd;
-    std::istringstream ss(msg);
-    ss >> cmd.name;
-    std::string word;
-    while (ss >> word)
-    {
-        if (!word.empty() && word[0] == ':')
-        {
-            std::string rest;
-            std::getline(ss, rest);
-            if (!checkWatespaces(rest))
-                word += rest;
-            cmd.args.push_back(word);
-            break;
-        }
-        cmd.args.push_back(word);
-    }
-    return cmd;
 }

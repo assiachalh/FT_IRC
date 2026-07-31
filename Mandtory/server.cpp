@@ -13,7 +13,7 @@ Server::Server(int port, const std::string &password) : server_fd(-1),
 	serverAddress(), port(port), password(password)
 {
 	create_socket();
-	setsockopt();
+	setsockpt();
 	bind_socket();
 	listen_socket();
 	pollfd server_poll;
@@ -122,7 +122,7 @@ void Server::create_socket()
 	serverAddress.sin_addr.s_addr = INADDR_ANY;
 }
 
-void Server::setsockopt()
+void Server::setsockpt()
 {
 	int opt = 1;
 

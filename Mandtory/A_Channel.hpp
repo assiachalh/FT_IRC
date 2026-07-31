@@ -4,6 +4,7 @@
 #include <vector>
 #include <sys/socket.h>
 #include "client.hpp"
+#include <sstream>
 
 class Channel
 {
@@ -33,7 +34,7 @@ public:
     void addInvitedUsers(Client* target);
     void addOperators(Client* target);
     size_t sizeOperators();
-    void sendMsg(Client& user, std::string &message);
+    // void sendMsg(Client& user, std::string &message);
 
     bool is_operator(int fd) const;
     bool is_invitedUser(int fd) const;
@@ -62,5 +63,7 @@ public:
     Client *getFirstUser();
     bool getHasLimit();
     std::string getNamesList();
-
+    std::string getModesString() const;
+    std::string getModesParams() const;
+    void sendMsg(Client& user, std::string &message);
 };

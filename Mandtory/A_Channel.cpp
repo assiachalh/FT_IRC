@@ -195,3 +195,32 @@ std::string Channel::getNamesList()
     }
     return names;
 }
+std::string Channel::getModesString() const
+{
+    std::string modes = "+";
+
+    if (inviteOnly)
+        modes += "i";
+    if (topicRestricted)
+        modes += "t";
+    if (hasKey)
+        modes += "k";
+    if (hasLimit)
+        modes += "l";
+    return modes;
+}
+std::string Channel::getModesParams() const
+{
+    std::string params;
+
+    if (hasKey)
+        params += " " + key;
+
+    if (hasLimit)
+    {
+        std::ostringstream oss;//??
+        oss << limit;
+        params += " " + oss.str();
+    }
+    return params;
+}
