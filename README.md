@@ -261,7 +261,7 @@ If `PASS` is wrong or missing, the server sends `464 ERR_PASSWDMISMATCH` and clo
 | **Purpose** | Sends a message to a user or a channel |
 | **Syntax** | `PRIVMSG <target> :<message>` |
 | **Example** | `PRIVMSG #fortytwo :Hello everyone!` |
-| **Behavior** | Delivered to all channel members except the sender, or directly to a user |
+| **Behavior** | Delivered to all channel members  the sender, or directly to a user |
 
 </details>
 
