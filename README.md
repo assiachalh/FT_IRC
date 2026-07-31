@@ -515,7 +515,7 @@ All server logic, protocol parsing, and architecture decisions were designed and
 
 ## 👨‍💻 Authors
 
-- **aschalh** (https://profile.intra.42.fr/)
+- **aschalh**
 - **oelmanso**
 
 42 School / 1337 Coding School
