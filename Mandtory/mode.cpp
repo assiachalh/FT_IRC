@@ -71,9 +71,7 @@ std::string Server::modeOperator(Client& user, Channel *channel, char sign, cons
     }
     if (!channel->is_operator(target->get_fd()))
         return "";
-    bool wasOperator = channel->is_operator(target->get_fd());
-    if (wasOperator)
-        channel->remove_operator(target->get_fd());
+    channel->remove_operator(target->get_fd());
     if (channel->sizeOperators() == 0)
     {
         std::string msg =":" + user.get_nickname() + " MODE "

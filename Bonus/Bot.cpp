@@ -2,10 +2,17 @@
 
 volatile sig_atomic_t g_running = 1;
 
-static void botSignalHandler(int sig)
+void signalHandler(int sig)
 {
-    (void)sig;
-    g_running = 0;
+    if (sig == SIGINT)
+    {
+        g_running = false;
+    }
+    else if (sig == SIGTSTP)
+    {
+        std::cout << "\nServer suspended\n";
+        raise(SIGSTOP);
+    }
 }
 
 static void setupBotSignals()
@@ -15,8 +22,7 @@ static void setupBotSignals()
     sigemptyset(&sa.sa_mask);
     sa.sa_flags = 0;
     sigaction(SIGINT, &sa, NULL);
-    sigaction(SIGTERM, &sa, NULL);
-    signal(SIGPIPE,SIG_IGN);
+    sigaction(SIGTSTP &sa, NULL);
 }
 
 Bot::Bot() : sock_fd(-1), port(0),
@@ -40,7 +46,8 @@ Bot::~Bot()
     if (sock_fd != -1)
     {
         std::string quitMsg = "QUIT :Bye!\r\n";
-        send(sock_fd, quitMsg.c_str(), quitMsg.size(), 0);
+        queueRaw("QUIT :Bye!\r\n");
+        sendPendingData();
         close(sock_fd);
     }
 }
@@ -202,8 +209,11 @@ void Bot::handleMessage(const std::string& line)
     if (spacePos == std::string::npos)
         return;
     std::string sender = line.substr(1, spacePos - 1);
+    size_t ex = sender.find('!');
 
-    if (line.find("JOIN :" + channel) != std::string::npos &&
+    if (ex != std::string::npos)
+        sender.erase(ex);
+    if (line.find("JOIN " + channel) != std::string::npos &&
         sender == nickname)
     {
         in_channel = true;

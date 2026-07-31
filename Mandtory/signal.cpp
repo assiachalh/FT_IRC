@@ -4,8 +4,15 @@ bool g_running = true;
 
 void signalHandler(int sig)
 {
-    (void)sig;
-    g_running = false;
+    if (sig == SIGINT)
+    {
+        g_running = false;
+    }
+    else if (sig == SIGTSTP)
+    {
+        std::cout << "\nServer suspended\n";
+        raise(SIGSTOP);
+    }
 }
 
 void setupSignals()
@@ -17,5 +24,4 @@ void setupSignals()
     sa.sa_flags = 0;
     sigaction(SIGINT, &sa, NULL);
     sigaction(SIGTSTP, &sa, NULL);
-    signal(SIGPIPE, SIG_IGN);
 }

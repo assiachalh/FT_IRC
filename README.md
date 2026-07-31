@@ -83,11 +83,11 @@ Spawning a thread per client doesn't scale — thousands of threads mean thousan
 | `TOPIC` | ✔️ | View / set channel topic |
 | `INVITE` | ✔️ | Invite a user to a channel |
 | `KICK` | ✔️ | Remove a user from a channel |
-| `MODE` | ✔️ | Channel & user mode management |
+| `MODE` | ✔️ | Channel mode management |
 | Multiple clients | ✔️ | Concurrent client handling, single-threaded |
 | Non-blocking sockets | ✔️ | Zero blocking calls on the hot path |
 | `poll()` | ✔️ | Single event loop for all I/O multiplexing |
-| Signal handling | ✔️ | Clean response to `SIGINT` / `SIGQUIT` |
+| Signal handling | ✔️ | Clean response to `SIGINT` / `SIGTSTP` |
 | Graceful shutdown | ✔️ | Sockets and clients closed cleanly on exit |
 
 ---
@@ -155,7 +155,6 @@ flowchart LR
 
 ```
 ft_irc/
-├── Makefile
 ├── README.md
 ├── Mandatory/
 │   ├── Server.hpp
@@ -169,6 +168,10 @@ ft_irc/
 │   ├── Parser.cpp
 │   ├── signal.cpp
 │   └── helper.cpp
+|   |__registration.cpp
+|   |__mode.cpp
+|   |__join.cpp
+|   |__cmd_Channel.cpp
 └── Bonus/
     ├── Makefile
     ├── main.cpp
