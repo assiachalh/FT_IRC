@@ -58,7 +58,7 @@ class Server
     ~Server();
 	void run();
 	void create_socket();
-    void setsockpt();
+    void setsockopt();
 	void bind_socket();
 	void listen_socket();
 	void accept_client();
@@ -66,6 +66,8 @@ class Server
 	void disconnect_client(int client_fd);
     void sendToClient(int client_fd, const std::string &msg);
 	void setNonBlocking(int fd);
+	void updatePollEvents(int client_fd);
+	void sendPendingData(int client_fd);
 	std::string handleCommand(Client& user, const std::string& msg);
 	void checkRegistration(Client& user);
 	bool checkNickname(const std::string& nick);

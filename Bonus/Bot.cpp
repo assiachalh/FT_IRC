@@ -16,9 +16,11 @@ static void setupBotSignals()
     sa.sa_flags = 0;
     sigaction(SIGINT, &sa, NULL);
     sigaction(SIGTERM, &sa, NULL);
+    signal(SIGPIPE,SIG_IGN);
 }
 
-Bot::Bot() : sock_fd(-1), port(0)
+Bot::Bot() : sock_fd(-1), port(0),
+    authenticated(false), registered(false), in_channel(false)
 {
     std::memset(&server_addr, 0, sizeof(server_addr));
 }
@@ -27,7 +29,8 @@ Bot::Bot(const std::string& host, int port, const std::string& password,
            const std::string& channel, const std::string& nickname)
     : sock_fd(-1), host(host), port(port), password(password),
       channel(channel), nickname(nickname),
-      username("bot"), realname("IRC Bot Bot")
+      username("bot"), realname("IRC Bot Bot"),
+      authenticated(false), registered(false), in_channel(false)
 {
     std::memset(&server_addr, 0, sizeof(server_addr));
 }
@@ -36,7 +39,8 @@ Bot::~Bot()
 {
     if (sock_fd != -1)
     {
-        sendRaw("QUIT :Bye!\r\n");
+        std::string quitMsg = "QUIT :Bye!\r\n";
+        send(sock_fd, quitMsg.c_str(), quitMsg.size(), 0);
         close(sock_fd);
     }
 }
@@ -95,12 +99,35 @@ void Bot::connectToServer()
     std::cout << "Bot: Connected to " << host << ":" << port << std::endl;
 }
 
-void Bot::sendRaw(const std::string& msg)
+void Bot::queueRaw(const std::string& msg)
 {
-    ssize_t sent = send(sock_fd, msg.c_str(), msg.size(), 0);
-    if (sent < 0)
-            throw std::runtime_error("Send failed");
+    sendBuffer += msg;
     std::cout << "Bot >> " << msg;
+}
+
+bool Bot::hasPendingData() const
+{
+    return (!sendBuffer.empty());
+}
+
+void Bot::sendPendingData()
+{
+    if (sendBuffer.empty())
+        return;
+
+    ssize_t sent = send(sock_fd, sendBuffer.c_str(), sendBuffer.size(), 0);
+
+    if (sent < 0)
+    {
+        if (errno == EAGAIN || errno == EWOULDBLOCK)
+            return;
+        std::cerr << "Bot: send failed\n";
+        g_running = 0;
+        return;
+    }
+    if (sent == 0)
+        return;
+    sendBuffer.erase(0, (size_t)sent);
 }
 
 bool Bot::receiveData()
@@ -139,14 +166,15 @@ bool Bot::receiveData()
 
 void Bot::authenticate()
 {
-    sendRaw("PASS " + password + "\r\n");
-    sendRaw("NICK " + nickname + "\r\n");
-    sendRaw("USER " + username + " 0 * :" + realname + "\r\n");
+    queueRaw("PASS " + password + "\r\n");
+    queueRaw("NICK " + nickname + "\r\n");
+    queueRaw("USER " + username + " 0 * :" + realname + "\r\n");
+    authenticated = true;
 }
 
 void Bot::joinChannel()
 {
-    sendRaw("JOIN " + channel + "\r\n");
+    queueRaw("JOIN " + channel + "\r\n");
     std::cout << "Bot: Joining channel " << channel << std::endl;
 }
 
@@ -157,13 +185,14 @@ void Bot::handleMessage(const std::string& line)
         std::string token;
         if (line.size() > 5)
             token = line.substr(5);
-        sendRaw("PONG" + token + "\r\n");
+        queueRaw("PONG" + token + "\r\n");
         std::cout << "Bot: PONG response sent" << std::endl;
         return;
     }
     if (line.find(" 001 ") != std::string::npos)
     {
         std::cout << "Bot: Successfully registered" << std::endl;
+        registered = true;
         joinChannel();
         return;
     }
@@ -177,6 +206,7 @@ void Bot::handleMessage(const std::string& line)
     if (line.find("JOIN :" + channel) != std::string::npos &&
         sender == nickname)
     {
+        in_channel = true;
         sendMessage(channel, "Hello everyone! I am " + nickname + ", your friendly IRC bot.");
         sendMessage(channel, "Type !help to see available commands.");
         return;
@@ -205,7 +235,7 @@ void Bot::handleMessage(const std::string& line)
         || line.find("ERR_NICKNAMEINUSE") != std::string::npos)
     {
         nickname += "_";
-        sendRaw("NICK " + nickname + "\r\n");
+        queueRaw("NICK " + nickname + "\r\n");
         std::cout << "Bot: Nickname in use, trying " << nickname << std::endl;
         return;
     }
@@ -236,7 +266,7 @@ void Bot::parseAndRespond(const std::string& sender, const std::string& message)
 
 void Bot::sendMessage(const std::string& target, const std::string& text)
 {
-    sendRaw("PRIVMSG " + target + " :" + text + "\r\n");
+    queueRaw("PRIVMSG " + target + " :" + text + "\r\n");
 }
 
 void Bot::cmdHelp(const std::string& sender)
@@ -278,13 +308,16 @@ void Bot::run()
     createSocket();
     connectToServer();
     authenticate();
+
     struct pollfd pfd;
     pfd.fd = sock_fd;
-    pfd.events = POLLIN;
+    pfd.events = POLLIN | POLLOUT;
     pfd.revents = 0;
+
     std::cout << "Bot: Starting main loop..." << std::endl;
     while (g_running)
     {
+        pfd.events = POLLIN | (hasPendingData() ? POLLOUT : 0);
         int activity = poll(&pfd, 1, 1000);
         if (activity < 0)
         {
@@ -293,14 +326,25 @@ void Bot::run()
             std::cerr << "Bot: Poll error" << std::endl;
             break;
         }
-        if (activity > 0 && (pfd.revents & POLLIN))
+        if (activity == 0)
+            continue;
+        short revents = pfd.revents;
+        pfd.revents = 0;
+
+        if (revents & POLLIN)
         {
             if (!receiveData())
             {
                 std::cout << "Bot: Server disconnected" << std::endl;
                 break;
             }
-            pfd.revents = 0;
+        }
+        if (revents & POLLOUT)
+            sendPendingData();
+        if (revents & (POLLHUP | POLLERR | POLLNVAL))
+        {
+            std::cout << "Bot: Socket error, shutting down" << std::endl;
+            break;
         }
     }
     std::cout << "Bot: Shutting down..." << std::endl;

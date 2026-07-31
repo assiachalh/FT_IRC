@@ -13,6 +13,7 @@ class Client
 	std::string username;
 	std::string realname;
 	std::string buffer;
+	std::string sendBuffer;
 	bool is_connected;
 	bool is_authenticated;
 	bool is_registered;
@@ -35,6 +36,7 @@ class Client
     const std::string& getBuffer() const;
 	void append_to_buffer(const std::string &data);
 	void clear_buffer();
+	std::string	&getSendBuffer();
     bool getAuthenticated() const;
     bool getRegistered() const;
     bool getConnected() const;
@@ -47,4 +49,7 @@ class Client
     void setAuthenticated(bool auth);
     void setRegistered(bool regi);
     void setConnected(bool connect);
+	void append_to_sendBuffer(const std::string &data);
+	void clear_sendBuffer(size_t n);
+	bool hasPendingData() const;
 };

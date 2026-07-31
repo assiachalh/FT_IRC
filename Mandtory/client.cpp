@@ -40,6 +40,11 @@ std::string Client::getPrefix() const
 	return (":" + nickname + "!" + username + "@" + ip_address);
 }
 
+std::string& Client::getSendBuffer()
+{
+	return (sendBuffer);
+}
+
 const std::string& Client::getBuffer() const
 {
     return (buffer);
@@ -103,4 +108,22 @@ void Client::append_to_buffer(const std::string &data)
 void Client::clear_buffer()
 {
 	buffer.clear();
+}
+
+void Client::append_to_sendBuffer(const std::string &data)
+{
+	sendBuffer += data;
+}
+
+void Client::clear_sendBuffer(size_t n)
+{
+	if (n >= sendBuffer.size())
+		sendBuffer.clear();
+	else
+		sendBuffer.erase(0, n);
+}
+
+bool Client::hasPendingData() const
+{
+    return !sendBuffer.empty();
 }
