@@ -18,11 +18,11 @@ void signalHandler(int sig)
 static void setupBotSignals()
 {
     struct sigaction sa;
-    sa.sa_handler = botSignalHandler;
+    sa.sa_handler = signalHandler;
     sigemptyset(&sa.sa_mask);
     sa.sa_flags = 0;
     sigaction(SIGINT, &sa, NULL);
-    sigaction(SIGTSTP &sa, NULL);
+    sigaction(SIGTSTP, &sa, NULL);
 }
 
 Bot::Bot() : sock_fd(-1), port(0),
